@@ -90,6 +90,11 @@ async def reset_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     await update.message.reply_text("Suhbat tarixi tozalandi. Yangi suhbat boshlaymiz!")
 
 
+async def _send_long_message(update: Update, text: str) -> None:
+    for i in range(0, len(text), 4000):
+        await update.message.reply_text(text[i : i + 4000])
+
+
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not update.message or not update.message.text:
         return
@@ -111,7 +116,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         logger.exception("Gemini bilan ishlashda xatolik:")
         reply_text = f"Kechirasiz, xatolik yuz berdi: {exc}"
 
-    await update.message.reply_text(reply_text)
+    await _send_long_message(update, reply_text)
 
 
 async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -145,7 +150,7 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         logger.exception("Rasmni qayta ishlashda xatolik:")
         reply_text = f"Kechirasiz, rasmni o'qishda xatolik yuz berdi: {exc}"
 
-    await update.message.reply_text(reply_text)
+    await _send_long_message(update, reply_text)
 
 
 def _start_health_server() -> None:
