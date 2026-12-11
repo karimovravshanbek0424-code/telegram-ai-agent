@@ -51,7 +51,7 @@ def get_gemini_client() -> genai.Client:
 def get_or_create_chat(client: genai.Client, user_id: int) -> genai.chats.Chat:
     if user_id not in user_chats:
         user_chats[user_id] = client.chats.create(
-            model="gemini-2.5-flash",
+            model="gemini-3.5-flash-lite",
             config=types.GenerateContentConfig(
                 system_instruction=SYSTEM_INSTRUCTION,
                 tools=AGENT_TOOLS,
