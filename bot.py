@@ -77,7 +77,8 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         return
     await update.message.reply_text(
         "Assalomu alaykum! Men sizning shaxsiy AI agentingizman.\n"
-        "Menga istalgan savolingizni yozing, Gmail xatlaringizni tekshiring yoki /reset bilan suhbatni yangilang."
+        "Meni Ravshan akam qilgan.\n\n"
+        "Menga istalgan savolingizni yozing yoki BSB/ChSB rasmini tashlang!"
     )
 
 
