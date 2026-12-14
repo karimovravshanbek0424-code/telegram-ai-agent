@@ -1,6 +1,8 @@
 import logging
 import os
 import threading
+import time
+import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from dotenv import load_dotenv
 from google import genai
@@ -169,6 +171,18 @@ def _start_health_server() -> None:
 
     server = HTTPServer(("0.0.0.0", int(port)), _Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    external_url = os.getenv("RENDER_EXTERNAL_URL")
+    if external_url:
+        def _keep_awake():
+            while True:
+                time.sleep(600)
+                try:
+                    urllib.request.urlopen(external_url, timeout=10)
+                except Exception:
+                    pass
+
+        threading.Thread(target=_keep_awake, daemon=True).start()
 
 
 def main() -> None:
