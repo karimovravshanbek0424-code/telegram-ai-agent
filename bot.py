@@ -67,7 +67,7 @@ def get_or_create_chat(client: genai.Client, user_id: int) -> genai.chats.Chat:
 
 def is_authorized(update: Update) -> bool:
     if ALLOWED_USER_ID is None:
-        return False
+        return True
     return update.effective_user is not None and update.effective_user.id == ALLOWED_USER_ID
 
 
