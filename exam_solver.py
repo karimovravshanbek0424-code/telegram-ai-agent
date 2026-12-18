@@ -4,8 +4,9 @@ from google.genai import types
 
 from error_journal import get_recent_mistakes_context
 
-EXAM_MODEL = os.getenv("EXAM_MODEL", "gemini-3.5-flash-lite")
-EXAM_TEMPERATURE = float(os.getenv("EXAM_TEMPERATURE", "0.1"))
+EXAM_MODEL = os.getenv("EXAM_MODEL", "gemini-3.8-flash")
+_TEMP_RAW = os.getenv("EXAM_TEMPERATURE", "").strip()
+EXAM_TEMPERATURE = float(_TEMP_RAW) if _TEMP_RAW else None
 
 TRAP_KEYWORDS = (
     "bundan tashqari",
@@ -36,10 +37,13 @@ CRITIC_SYSTEM_PROMPT = (
     "Sen qattiq huquq va test eksperti / o'qituvchisan. "
     "Senga savol (yoki rasm) hamda 1-bosqichdagi dastlabki tahlil beriladi.\n"
     "Vazifang:\n"
-    "1. Dastlabki tahlilda savol shartiga zidlik, chalg'ituvchi tuzoq ('bundan tashqari', 'noto'g'ri' va h.k.) "
-    "yoki mantiqiy xato bormi-yo'qmi tekshir.\n"
-    "2. Agar xato topsang, uni tuzat. Agar ishonch 85% dan past bo'lsa, eng ehtimolli 1-2 variantni va sababini ko'rsat.\n"
-    "3. O'zbek tilida aniq, tartibli va faqat tasdiqlangan yakuniy natijani chiqar."
+    "1. Agar rasm berilgan bo'lsa, avval rasmdagi savol va barcha variantlarni aynan o'qib yoz; "
+    "o'qib bo'lmagan yoki xira joyi bo'lsa, ochiq ayt.\n"
+    "2. 1-bosqich javobiga qaramasdan, savolni MUSTAQIL ravishda qayta yech va har bir variantni (A, B, C, D) alohida tekshir.\n"
+    "3. O'z yechimingni 1-bosqich tahlili bilan solishtir: savol shartiga zidlik, chalg'ituvchi tuzoq "
+    "('bundan tashqari', 'noto'g'ri' va h.k.) yoki mantiqiy xato bo'lsa, tuzat.\n"
+    "4. Agar ishonch 85% dan past bo'lsa, eng ehtimolli 1-2 variantni va ikkilanish sababini ko'rsat.\n"
+    "5. O'zbek tilida aniq, tartibli va faqat tasdiqlangan yakuniy natijani chiqar."
 )
 
 
@@ -82,14 +86,20 @@ def solve_exam(
             0, types.Part.from_bytes(data=image_bytes, mime_type="image/jpeg")
         )
 
+    def _build_config(system_instruction: str) -> types.GenerateContentConfig:
+        kwargs: dict = {
+            "system_instruction": system_instruction,
+            "thinking_config": types.ThinkingConfig(thinking_level="high"),
+        }
+        if EXAM_TEMPERATURE is not None:
+            kwargs["temperature"] = EXAM_TEMPERATURE
+        return types.GenerateContentConfig(**kwargs)
+
     # 1-bosqich: Draft + Chain-of-Thought
     draft_resp = client.models.generate_content(
         model=EXAM_MODEL,
         contents=draft_contents,
-        config=types.GenerateContentConfig(
-            system_instruction=DRAFT_SYSTEM_PROMPT,
-            temperature=EXAM_TEMPERATURE,
-        ),
+        config=_build_config(DRAFT_SYSTEM_PROMPT),
     )
     draft_text = draft_resp.text or "Dastlabki tahlil olinmadi."
 
@@ -112,9 +122,6 @@ def solve_exam(
     critic_resp = client.models.generate_content(
         model=EXAM_MODEL,
         contents=critic_contents,
-        config=types.GenerateContentConfig(
-            system_instruction=CRITIC_SYSTEM_PROMPT,
-            temperature=EXAM_TEMPERATURE,
-        ),
+        config=_build_config(CRITIC_SYSTEM_PROMPT),
     )
     return critic_resp.text or draft_text

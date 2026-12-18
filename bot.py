@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 import threading
@@ -66,7 +67,7 @@ def get_or_create_chat(client: genai.Client, user_id: int) -> genai.chats.Chat:
 
 def is_authorized(update: Update) -> bool:
     if ALLOWED_USER_ID is None:
-        return True
+        return False
     return update.effective_user is not None and update.effective_user.id == ALLOWED_USER_ID
 
 
@@ -132,7 +133,9 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     try:
         client: genai.Client = context.bot_data["gemini_client"]
         if has_trap_keywords(user_text):
-            reply_text = solve_exam(client, user_text, force_critic=True)
+            reply_text = await asyncio.to_thread(
+                solve_exam, client, user_text, None, True
+            )
         else:
             chat = get_or_create_chat(client, user_id)
             response = chat.send_message(user_text)
@@ -163,11 +166,12 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         photo_bytes = bytes(await photo_file.download_as_bytearray())
 
         client: genai.Client = context.bot_data["gemini_client"]
-        reply_text = solve_exam(
+        reply_text = await asyncio.to_thread(
+            solve_exam,
             client,
-            prompt_text=caption,
-            image_bytes=photo_bytes,
-            force_critic=True,
+            caption,
+            photo_bytes,
+            True,
         )
     except Exception as exc:
         logger.exception("Rasmni qayta ishlashda xatolik:")
