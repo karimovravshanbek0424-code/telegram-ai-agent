@@ -16,6 +16,8 @@ from telegram.ext import (
     filters,
 )
 
+from error_journal import log_mistake
+from exam_solver import has_trap_keywords, solve_exam
 from tools import AGENT_TOOLS
 
 load_dotenv()
@@ -97,6 +99,24 @@ async def _send_long_message(update: Update, text: str) -> None:
         await update.message.reply_text(text[i : i + 4000])
 
 
+async def xato_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not is_authorized(update):
+        return
+    text = " ".join(context.args).strip()
+    if not text:
+        await update.message.reply_text(
+            "Xatoni saqlash uchun namuna:\n`/xato Davlat huquqi | 7-savol | istisno so'ziga e'tibor berilmadi`",
+            parse_mode="Markdown",
+        )
+        return
+    parts = [p.strip() for p in text.split("|")]
+    subject = parts[0] if len(parts) >= 1 else "Umumiy"
+    topic = parts[1] if len(parts) >= 2 else "Test"
+    reason = parts[2] if len(parts) >= 3 else text
+    msg = log_mistake(subject=subject, topic=topic, reason=reason)
+    await update.message.reply_text(msg)
+
+
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not update.message or not update.message.text:
         return
@@ -111,9 +131,12 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 
     try:
         client: genai.Client = context.bot_data["gemini_client"]
-        chat = get_or_create_chat(client, user_id)
-        response = chat.send_message(user_text)
-        reply_text = response.text or "Javob olishda muammo yuz berdi."
+        if has_trap_keywords(user_text):
+            reply_text = solve_exam(client, user_text, force_critic=True)
+        else:
+            chat = get_or_create_chat(client, user_id)
+            response = chat.send_message(user_text)
+            reply_text = response.text or "Javob olishda muammo yuz berdi."
     except Exception as exc:
         logger.exception("Gemini bilan ishlashda xatolik:")
         reply_text = f"Kechirasiz, xatolik yuz berdi: {exc}"
@@ -130,7 +153,7 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
 
     user_id = update.effective_user.id
     caption = update.message.caption or (
-        "Rasmdagi barcha savol va topshiriqlarning faqat raqami va aniq javobini qisqa qilib yoz. Tushuntirish yozma."
+        "Rasmdagi barcha savol va topshiriqlarni bosqichma-bosqich tahlil qil va aniq yakuniy javobini ber."
     )
 
     await update.message.chat.send_action("typing")
@@ -140,14 +163,12 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         photo_bytes = bytes(await photo_file.download_as_bytearray())
 
         client: genai.Client = context.bot_data["gemini_client"]
-        chat = get_or_create_chat(client, user_id)
-        response = chat.send_message(
-            [
-                types.Part.from_bytes(data=photo_bytes, mime_type="image/jpeg"),
-                caption,
-            ]
+        reply_text = solve_exam(
+            client,
+            prompt_text=caption,
+            image_bytes=photo_bytes,
+            force_critic=True,
         )
-        reply_text = response.text or "Rasmni tahlil qilishda muammo yuz berdi."
     except Exception as exc:
         logger.exception("Rasmni qayta ishlashda xatolik:")
         reply_text = f"Kechirasiz, rasmni o'qishda xatolik yuz berdi: {exc}"
@@ -198,6 +219,7 @@ def main() -> None:
     app.add_handler(CommandHandler("start", start_command))
     app.add_handler(CommandHandler("reset", reset_command))
     app.add_handler(CommandHandler("myid", myid_command))
+    app.add_handler(CommandHandler("xato", xato_command))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
     app.add_handler(MessageHandler(filters.PHOTO, handle_photo))
 
